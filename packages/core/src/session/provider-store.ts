@@ -13,6 +13,13 @@ import {
   cursorLastActiveAt,
 } from './providers/cursor-sessions';
 import {
+  agyCreatedAt,
+  agyLastActiveAt,
+  agyModel,
+  agyTitle,
+  agyTranscriptPath,
+} from './providers/antigravity-transcript';
+import {
   claudeCreatedAt,
   claudeLastActiveAt,
   claudeModel,
@@ -24,11 +31,13 @@ import {
  * Provider-neutral reads of "the CLI's own record of this conversation" —
  * where the transcript lives, what the user named it, when it started /
  * last moved. claude → ~/.claude/projects transcript; codex → ~/.codex
- * rollout + session_index. opencode has no wired store yet → empty.
+ * rollout + session_index. Antigravity → brain transcript.jsonl.
+ * opencode has no wired store yet → empty.
  */
 export function storeTranscriptPath(providerId: ProviderId, cwd: string, id: string): string {
   if (providerId === 'codex') return codexRolloutPath(id);
   if (providerId === 'claude') return transcriptPath(cwd, id);
+  if (providerId === 'antigravity') return agyTranscriptPath(id);
   return '';
 }
 
@@ -44,6 +53,7 @@ export function storeTitle(providerId: ProviderId, cwd: string, id: string): str
   if (providerId === 'codex') return codexThreadName(id);
   if (providerId === 'claude') return claudeSummary(cwd, id);
   if (providerId === 'cursor') return cursorChatTitle(cwd, id);
+  if (providerId === 'antigravity') return agyTitle(id);
   return '';
 }
 
@@ -51,6 +61,7 @@ export function storeCreatedAt(providerId: ProviderId, cwd: string, id: string):
   if (providerId === 'codex') return codexCreatedAt(id);
   if (providerId === 'claude') return claudeCreatedAt(cwd, id);
   if (providerId === 'cursor') return cursorCreatedAt(cwd, id);
+  if (providerId === 'antigravity') return agyCreatedAt(id);
   return '';
 }
 
@@ -58,6 +69,7 @@ export function storeLastActiveAt(providerId: ProviderId, cwd: string, id: strin
   if (providerId === 'codex') return codexLastActiveAt(id);
   if (providerId === 'claude') return claudeLastActiveAt(cwd, id);
   if (providerId === 'cursor') return cursorLastActiveAt(cwd, id);
+  if (providerId === 'antigravity') return agyLastActiveAt(id);
   return '';
 }
 
@@ -67,5 +79,6 @@ export function storeLastActiveAt(providerId: ProviderId, cwd: string, id: strin
 export function storeModel(providerId: ProviderId, cwd: string, id: string): string {
   if (providerId === 'codex') return codexModel(id);
   if (providerId === 'claude') return claudeModel(cwd, id);
+  if (providerId === 'antigravity') return agyModel(id);
   return '';
 }

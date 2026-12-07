@@ -2422,7 +2422,7 @@
       "mode": 420
     },
     "packages/core/src/session/manager.ts": {
-      "sha256": "d74511be4c5692288896479dd5e05be5ed8d8f903dcc312f6719a8f0d315ee8c",
+      "sha256": "a41f9df1655ddf028b383ce76334e9af9cd8c6d97ffdbbf13a854f8f905ab65b",
       "mode": 420
     },
     "packages/core/src/session/mcp-config.ts": {
@@ -2494,7 +2494,7 @@
       "mode": 420
     },
     "packages/core/src/session/provider-store.ts": {
-      "sha256": "87f26bc77b4a186137c7d3ff6ce5a6a4c930209dabac5ac063f03dbcf956e1ef",
+      "sha256": "a3d7421739826d5c968d28c056cb79bc8489d22a4b91b2d273a613e9a8515a5e",
       "mode": 420
     },
     "packages/core/src/session/provider-switch-name.integration.test.ts": {
@@ -2515,6 +2515,14 @@
     },
     "packages/core/src/session/providers/antigravity-adapter.ts": {
       "sha256": "f0923c75ab20ecf10f72830275ac10e48dd5d576c8f0edb05456633116a1ea2f",
+      "mode": 420
+    },
+    "packages/core/src/session/providers/antigravity-transcript.test.ts": {
+      "sha256": "d6ccd30189779884ed33e14d95435ebb1375d879c484318015e2c9a6ba299c52",
+      "mode": 420
+    },
+    "packages/core/src/session/providers/antigravity-transcript.ts": {
+      "sha256": "704d0806021f9d4aabbe464d4723386e0280bf4abd8696707817e0ccf674aa1c",
       "mode": 420
     },
     "packages/core/src/session/providers/claude-adapter.test.ts": {

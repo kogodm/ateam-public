@@ -92,6 +92,11 @@ import { listCodexSubagents, readCodexSubagentTranscript } from './providers/cod
 import { listCodexBackground, readCodexBackground } from './providers/codex-background';
 import { codexRolloutPath, discoverCodexThread } from './providers/codex-sessions';
 import { cursorChatStorePath, discoverCursorChat } from './providers/cursor-sessions';
+import {
+  type AgyProjectionOptions,
+  discoverAgyConversation,
+  parseAgyBlocks,
+} from './providers/antigravity-transcript';
 import { queuedCarryoverBlock, unhandledQueuedMessagesIn } from './queued-carryover';
 import { getSessionOwner, recordSessionOwner } from './session-owners';
 import {
@@ -257,6 +262,8 @@ interface Session {
     responseCallIds: Set<string>;
     responseOutputIds: Set<string>;
   };
+  /** GENERIC rows still waiting to pair with the last planner's tool calls */
+  agyPendingToolIds?: string[];
 }
 
 /**
@@ -1129,6 +1136,8 @@ export class SessionManager extends EventEmitter {
     if (providerId === 'codex' && !resumeSessionId) this.discoverCodexThread(sessionId, cwd);
     if (providerId === 'cursor' && !resumeSessionId)
       this.discoverCursorChat(sessionId, cwd, spawnedAt);
+    if (providerId === 'antigravity' && !resumeSessionId)
+      this.discoverAgyConversation(sessionId, cwd, spawnedAt);
     sess.state = 'running';
     this.emit('status', { sessionId, state: 'running' });
     return this.toNode(sess);
@@ -1161,6 +1170,27 @@ export class SessionManager extends EventEmitter {
       );
       if (unresolvedInCwd.length !== 1) return;
       const id = discoverCursorChat(cwd, spawnedAt, isClaimed);
+      if (!id) return;
+      clearInterval(timer);
+      this.linkClaudeSession(sessionId, id);
+    }, 2000);
+    timer.unref();
+  }
+
+  /** Poll agy's brain dir until the conversation it just created is on disk,
+   *  then re-key this row to that id so Stream can read transcript.jsonl. */
+  private discoverAgyConversation(sessionId: string, cwd: string, spawnedAt: number): void {
+    const isClaimed = (id: string): boolean =>
+      [...this.sessions.values()].some(
+        (x) => x.node.providerId === 'antigravity' && x.node.claudeSessionId === id,
+      );
+    const timer = setInterval(() => {
+      const s = this.sessions.get(sessionId);
+      if (!s || !s.pty || s.state !== 'running') {
+        clearInterval(timer);
+        return;
+      }
+      const id = discoverAgyConversation(cwd, spawnedAt, isClaimed);
       if (!id) return;
       clearInterval(timer);
       this.linkClaudeSession(sessionId, id);
@@ -1277,7 +1307,10 @@ export class SessionManager extends EventEmitter {
     // rather than replaying content we can't attribute.
     if (size < w.offset) {
       w.offset = size;
-      if (sess) sess.codexProjection = undefined;
+      if (sess) {
+        sess.codexProjection = undefined;
+        sess.agyPendingToolIds = [];
+      }
       return;
     }
     if (size === w.offset) return;
@@ -1324,7 +1357,9 @@ export class SessionManager extends EventEmitter {
               ? lines
               : [...readChunk(w.path, SessionManager.TAIL_WINDOW, true), ...lines],
           )
-        : undefined;
+        : sess?.node.providerId === 'antigravity'
+          ? this.agySource(sess)
+          : undefined;
     const blocks = SessionManager.blocksFor(sess?.node.providerId, source);
     for (const line of lines) {
       sess?.pathIndex?.noteLine(line);
@@ -1862,7 +1897,9 @@ export class SessionManager extends EventEmitter {
       s.node.providerId,
       s.node.providerId === 'codex'
         ? this.codexSource(s, path, [...lines, ...readChunk(path, SessionManager.TAIL_WINDOW, true)])
-        : undefined,
+        : s.node.providerId === 'antigravity'
+          ? { pendingToolIds: [] }
+          : undefined,
     );
     const turns: Turn[] = [];
     for (const line of lines) turns.push(...blocks(line, sessionId, turns.length));
@@ -1876,12 +1913,20 @@ export class SessionManager extends EventEmitter {
    *  codex sessions read as blank on a phone. */
   private static blocksFor(
     providerId: ProviderId | undefined,
-    options?: CodexProjectionOptions,
+    options?: CodexProjectionOptions | AgyProjectionOptions,
   ) {
-    return providerId === 'codex'
-      ? (line: string, sessionId: string, nextSeq: number) =>
-          parseCodexBlocks(line, sessionId, nextSeq, options)
-      : parseTranscriptBlocks;
+    if (providerId === 'codex')
+      return (line: string, sessionId: string, nextSeq: number) =>
+        parseCodexBlocks(line, sessionId, nextSeq, options as CodexProjectionOptions);
+    if (providerId === 'antigravity')
+      return (line: string, sessionId: string, nextSeq: number) =>
+        parseAgyBlocks(line, sessionId, nextSeq, options as AgyProjectionOptions);
+    return parseTranscriptBlocks;
+  }
+
+  private agySource(s: Session): AgyProjectionOptions {
+    s.agyPendingToolIds ??= [];
+    return { pendingToolIds: s.agyPendingToolIds };
   }
 
   private codexSource(
@@ -2146,7 +2191,11 @@ export class SessionManager extends EventEmitter {
       const lines = readChunk(path, SessionManager.TAIL_WINDOW, true);
       const blocks = SessionManager.blocksFor(
         s.node.providerId,
-        s.node.providerId === 'codex' ? this.codexSource(s, path, lines) : undefined,
+        s.node.providerId === 'codex'
+          ? this.codexSource(s, path, lines)
+          : s.node.providerId === 'antigravity'
+            ? { pendingToolIds: [] }
+            : undefined,
       );
       const turns: Turn[] = [];
       for (const line of lines) {
